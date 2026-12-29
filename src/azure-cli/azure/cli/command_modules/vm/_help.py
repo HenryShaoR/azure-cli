@@ -2509,6 +2509,11 @@ examples:
     text: >
         az vmss extension set -n extName --publisher publisher --vmss-name my-vmss -g my-group \\
         --enable-auto-upgrade true
+  - name: Add an extension that reads its protected settings from a Key Vault secret.
+    text: >
+        az vmss extension set -n customScript --publisher Microsoft.Azure.Extensions --version 2.0 \\
+        --vmss-name my-vmss -g my-group --source-vault my-vault \\
+        --secret-url https://my-vault.vault.azure.net/secrets/my-secret/my-secret-version
 """
 
 helps['vmss extension show'] = """

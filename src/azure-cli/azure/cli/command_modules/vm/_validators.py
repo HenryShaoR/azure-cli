@@ -3008,6 +3008,17 @@ def _validate_community_gallery_legal_agreement_acceptance(cmd, namespace):
         sys.exit(0)
 
 
+def process_vmss_extension_set_namespace(cmd, namespace):
+    if not namespace.secret_url and not namespace.source_vault:
+        return
+
+    if not namespace.secret_url or not namespace.source_vault:
+        raise RequiredArgumentMissingError('usage error: --secret-url and --keyvault must be specified together.')
+
+    namespace.source_vault = _get_resource_id(cmd.cli_ctx, namespace.source_vault, namespace.resource_group_name,
+                                              'vaults', 'Microsoft.KeyVault')
+
+
 def process_vmss_lifecycle_hook_remove(cmd, namespace):  # pylint: disable=unused-argument
     if namespace.remove_all and namespace.type:
         raise MutuallyExclusiveArgumentError("Specify exactly one of --type or --all.")

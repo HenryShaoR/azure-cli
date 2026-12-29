@@ -18,7 +18,8 @@ from azure.cli.command_modules.vm._validators import (
     process_vm_update_namespace, process_set_applications_namespace, process_vm_disk_attach_namespace,
     process_image_version_create_namespace, process_image_version_update_namespace,
     process_image_version_undelete_namespace, process_vm_disk_detach_namespace, process_vmss_lifecycle_hook_remove,
-    process_vmss_lifecycle_hook_event_update, process_vmss_lifecycle_hook_event_action)
+    process_vmss_lifecycle_hook_event_update, process_vmss_lifecycle_hook_event_action,
+    process_vmss_extension_set_namespace)
 
 from azure.cli.command_modules.vm._image_builder import (
     process_image_template_create_namespace, process_img_tmpl_output_add_namespace,
@@ -323,7 +324,7 @@ def load_command_table(self, _):
     with self.command_group('vmss extension') as g:
         g.custom_command('delete', 'delete_vmss_extension', supports_no_wait=True)
         g.custom_show_command('show', 'get_vmss_extension')
-        g.custom_command('set', 'set_vmss_extension', supports_no_wait=True)
+        g.custom_command('set', 'set_vmss_extension', validator=process_vmss_extension_set_namespace, supports_no_wait=True)
         g.custom_command('list', 'list_vmss_extensions')
         g.custom_command('upgrade', 'upgrade_vmss_extension', supports_no_wait=True)
 

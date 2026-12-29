@@ -5503,24 +5503,25 @@ def delete_vmss_extension(cmd, resource_group_name, vmss_name, extension_name):
     return VMSSCreate(cli_ctx=cmd.cli_ctx)(command_args=vmss)
 
 
+def _get_vmss_extensions(cmd, resource_group_name, vmss_name):
+    vmss = get_vmss_by_aaz(cmd, resource_group_name, vmss_name)
+    return vmss['virtualMachineProfile']['extensionProfile'].get('extensions', [])
+
+
 # pylint: disable=inconsistent-return-statements
 def get_vmss_extension(cmd, resource_group_name, vmss_name, extension_name):
-    vmss = get_vmss_by_aaz(cmd, resource_group_name, vmss_name)
-    return next((e for e in vmss.get('virtualMachineProfile', {}).get('extensionProfile', {}).get('extensions', [])
-                 if e.get('name') == extension_name), None)
+    extensions = _get_vmss_extensions(cmd, resource_group_name, vmss_name)
+    return next((e for e in extensions if e.get('name') == extension_name), None)
 
 
 def list_vmss_extensions(cmd, resource_group_name, vmss_name):
-    vmss = get_vmss_by_aaz(cmd, resource_group_name, vmss_name)
-    if vmss.get('virtualMachineProfile', {}).get('extensionProfile'):
-        return vmss['virtualMachineProfile']['extensionProfile'].get('extensions', [])
-    return None
+    return _get_vmss_extensions(cmd, resource_group_name, vmss_name)
 
 
 def set_vmss_extension(cmd, resource_group_name, vmss_name, extension_name, publisher, version=None,
                        settings=None, protected_settings=None, no_auto_upgrade=False, force_update=False,
                        no_wait=False, extension_instance_name=None, provision_after_extensions=None,
-                       enable_auto_upgrade=None):
+                       enable_auto_upgrade=None, secret_url=None, source_vault=None):
     from .operations.vmss import VMSSCreate, convert_show_result_to_snake_case
 
     if not extension_instance_name:
@@ -5547,7 +5548,6 @@ def set_vmss_extension(cmd, resource_group_name, vmss_name, extension_name, publ
 
     ext = {
         'name': extension_instance_name,
-        'auto_upgrade_minor_version': (not no_auto_upgrade),
         'enable_automatic_upgrade': enable_auto_upgrade,
         'protected_settings': protected_settings,
         'provision_after_extensions': provision_after_extensions,
@@ -5556,6 +5556,15 @@ def set_vmss_extension(cmd, resource_group_name, vmss_name, extension_name, publ
         'type': extension_name,
         'type_handler_version': version
     }
+
+    if no_auto_upgrade:
+        ext['auto_upgrade_minor_version'] = False
+
+    if secret_url:
+        ext['protected_settings_from_keyvault'] = {
+            'secret_url': secret_url,
+            'source_vault': {'id': source_vault}
+        }
 
     if force_update:
         ext['force_update_tag'] = str(_gen_guid())

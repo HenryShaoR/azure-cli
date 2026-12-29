@@ -1070,6 +1070,10 @@ def load_arguments(self, _):
         c.argument('extension_name', name_arg_type, help='Name of the extension.')
         c.argument('vmss_name', vmss_name_type, options_list=['--vmss-name'], id_part=None)
 
+    for scope in ['vmss extension show', 'vmss extension delete']:
+        with self.argument_context(scope) as c:
+            c.argument('extension_name', options_list=['--name'], help='Name of the extension instance, as shown by `az vmss extension list`.')
+
     with self.argument_context('vmss set-orchestration-service-state') as c:
         c.argument('service_name', arg_type=get_enum_type(OrchestrationServiceNames), help='The name of the orchestration service.')
         c.argument('action', arg_type=get_enum_type(OrchestrationServiceStateAction), help='The action to be performed.')
@@ -1445,6 +1449,8 @@ def load_arguments(self, _):
         c.argument('force_update', action='store_true', help='force to update even if the extension configuration has not changed.')
         c.argument('extension_instance_name', extension_instance_name_type)
         c.argument('provision_after_extensions', nargs='+', help='Space-separated list of extension names after which this extension should be provisioned. These extensions must already be set on the vm.')
+        c.argument('secret_url', help='URL of the Key Vault secret that contains the protected settings in JSON format. Use it instead of `--protected-settings`, together with `--source-vault`.')
+        c.argument('source_vault', help='Name or ID of the Key Vault that contains the secret. A name refers to a vault in the resource group of the scale set.')
 
     for scope in ['vm extension image', 'vmss extension image']:
         with self.argument_context(scope) as c:

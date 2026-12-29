@@ -5,6 +5,7 @@
 
 import json
 import unittest
+from argparse import Namespace
 from unittest import mock
 
 from azure.core import PipelineClient
@@ -22,7 +23,10 @@ from azure.cli.command_modules.vm.custom import (enable_boot_diagnostics, disabl
 from azure.cli.command_modules.vm.custom import \
     (attach_unmanaged_data_disk, detach_unmanaged_data_disk, get_vmss_instance_view)
 
+from azure.cli.command_modules.vm._validators import process_vmss_extension_set_namespace
+
 from azure.cli.core import AzCommandsLoader
+from azure.cli.core.azclierror import RequiredArgumentMissingError
 from azure.cli.core.commands import AzCliCommand
 from azure.cli.core.aaz._command_ctx import AAZCommandCtx
 
@@ -684,6 +688,60 @@ class TestVmssGenericUpdateOptionalCollections(unittest.TestCase):
         result = self._get_vmss(instance, instance_id='0')
         ip_config = result['networkProfileConfiguration']['networkInterfaceConfigurations'][0]['ipConfigurations'][0]
         self.assertEqual(ip_config, {'name': 'ipconfig1'})
+
+
+class TestVmssExtension(unittest.TestCase):
+
+    subscription_id = '00000000-0000-0000-0000-000000000000'
+    vault_id = ('/subscriptions/' + subscription_id +
+                '/resourceGroups/rg1/providers/Microsoft.KeyVault/vaults/vault1')
+    secret_url = 'https://vault1.vault.azure.net/secrets/settings/version1'
+
+    @staticmethod
+    def _vmss(*extension_names):
+        extensions = [{'name': name, 'publisher': 'publisher1', 'type': name} for name in extension_names]
+        return {
+            'name': 'vmss1',
+            'location': 'westus',
+            'virtualMachineProfile': {'extensionProfile': {'extensions': extensions}}
+        }
+
+    def _namespace(self, secret_url=None, source_vault=None):
+        return Namespace(resource_group_name='rg1', secret_url=secret_url, source_vault=source_vault)
+
+    def test_vmss_extension_set_with_key_vault_secret(self):
+        with mock.patch.object(custom, 'get_vmss_by_aaz', return_value=self._vmss('ext1')), \
+                mock.patch.object(vmss_operations, 'VMSSCreate') as create:
+            custom.set_vmss_extension(_get_test_cmd(), 'rg1', 'vmss1', 'customScript', 'Microsoft.Azure.Extensions',
+                                      version='2.0', secret_url=self.secret_url, source_vault=self.vault_id)
+
+        command_args = create.return_value.call_args.kwargs['command_args']
+        extensions = command_args['virtual_machine_profile']['extension_profile']['extensions']
+        self.assertEqual([e['name'] for e in extensions], ['ext1', 'customScript'])
+        self.assertEqual(extensions[-1]['protected_settings_from_keyvault'],
+                         {'secret_url': self.secret_url, 'source_vault': {'id': self.vault_id}})
+
+    def test_vmss_extension_set_requires_secret_url_and_source_vault(self):
+        for namespace in (self._namespace(secret_url=self.secret_url), self._namespace(source_vault='vault1')):
+            with self.subTest(namespace=namespace), self.assertRaises(RequiredArgumentMissingError):
+                process_vmss_extension_set_namespace(_get_test_cmd(), namespace)
+
+    def test_vmss_extension_set_accepts_source_vault_name_or_id(self):
+        for source_vault in ('vault1', self.vault_id):
+            namespace = self._namespace(self.secret_url, source_vault)
+            with self.subTest(source_vault=source_vault), \
+                    mock.patch('azure.cli.core.commands.client_factory.get_subscription_id',
+                               return_value=self.subscription_id):
+                process_vmss_extension_set_namespace(_get_test_cmd(), namespace)
+                self.assertEqual(namespace.source_vault, self.vault_id)
+
+    def test_vmss_extension_list_and_show(self):
+        with mock.patch.object(custom, 'get_vmss_by_aaz', return_value=self._vmss('ext1', 'ext2')):
+            extensions = custom.list_vmss_extensions(_get_test_cmd(), 'rg1', 'vmss1')
+            extension = custom.get_vmss_extension(_get_test_cmd(), 'rg1', 'vmss1', 'ext2')
+
+        self.assertEqual([e['name'] for e in extensions], ['ext1', 'ext2'])
+        self.assertEqual(extension['name'], 'ext2')
 
 
 class FakedVM:  # pylint: disable=too-few-public-methods
